@@ -45,9 +45,11 @@ if ! klp_wait_complete "$PATCH_MOD_NAME" 61; then
 fi
 
 klp_tc_milestone "Enable graph tracing for orig_do_read_active_livepatch_id"
-echo "orig_do_read_active_livepatch_id" > /sys/kernel/debug/tracing/set_ftrace_filter
-echo "function_graph" > /sys/kernel/debug/tracing/current_tracer
-echo "" > /sys/kernel/debug/tracing/trace
+klp_tc_reset_tracing
+echo "orig_do_read_active_livepatch_id" > "$KLP_TRACE_DIR/set_ftrace_filter"
+echo "function_graph" > "$KLP_TRACE_DIR/current_tracer"
+echo "" > "$KLP_TRACE_DIR/trace"
+klp_tc_start_tracing
 
 klp_tc_milestone "Check that live patch is in effect"
 if [ x"$(cat /sys/kernel/debug/klp_test_support/active_livepatch_id)" != xtc_16 ]; then
@@ -55,9 +57,7 @@ if [ x"$(cat /sys/kernel/debug/klp_test_support/active_livepatch_id)" != xtc_16 
 fi
 
 klp_tc_milestone "Reset graph tracing"
-echo "nop" > /sys/kernel/debug/tracing/current_tracer
-echo "" > /sys/kernel/debug/tracing/set_ftrace_filter
-echo "" > /sys/kernel/debug/tracing/trace
+klp_tc_reset_tracing
 
 
 klp_tc_exit

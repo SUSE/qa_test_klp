@@ -33,8 +33,10 @@ PATCH_DIR="/tmp/live-patch/tc_10"
 klp_prepare_test_support_module "$PATCH_DIR"
 
 klp_tc_milestone "Enable graph tracing for orig_do_sleep"
-echo "orig_do_sleep" > /sys/kernel/debug/tracing/set_ftrace_filter
-echo "function_graph" > /sys/kernel/debug/tracing/current_tracer
+klp_tc_reset_tracing
+echo "orig_do_sleep" > "$KLP_TRACE_DIR/set_ftrace_filter"
+echo "function_graph" > "$KLP_TRACE_DIR/current_tracer"
+klp_tc_start_tracing
 
 klp_tc_milestone "Starting uninterruptible sleeper"
 echo 15 > /sys/kernel/debug/klp_test_support/sleep_uninterruptible &
@@ -56,8 +58,7 @@ klp_tc_milestone "Waiting for uninterruptible sleeper"
 wait $SLEEP_PID
 
 klp_tc_milestone "Reset graph tracing"
-echo "nop" > /sys/kernel/debug/tracing/current_tracer
-echo "" > /sys/kernel/debug/tracing/set_ftrace_filter
+klp_tc_reset_tracing
 
 klp_tc_milestone "Wait for completion"
 if ! klp_wait_complete "$PATCH_MOD_NAME" 61; then

@@ -32,9 +32,11 @@ PATCH_DIR="/tmp/live-patch/tc_13"
 klp_prepare_test_support_module "$PATCH_DIR"
 
 klp_tc_milestone "Enable tracing for orig_do_read_active_livepatch_id"
-echo "orig_do_read_active_livepatch_id" > /sys/kernel/debug/tracing/set_ftrace_filter
-echo "function" > /sys/kernel/debug/tracing/current_tracer
-echo "" > /sys/kernel/debug/tracing/trace
+klp_tc_reset_tracing
+echo "orig_do_read_active_livepatch_id" > "$KLP_TRACE_DIR/set_ftrace_filter"
+echo "function" > "$KLP_TRACE_DIR/current_tracer"
+echo "" > "$KLP_TRACE_DIR/trace"
+klp_tc_start_tracing
 
 klp_tc_milestone "Inserting live patch"
 insmod "$PATCH_DIR/$PATCH_MOD_NAME".ko
@@ -55,14 +57,12 @@ if [ x"$(cat /sys/kernel/debug/klp_test_support/active_livepatch_id)" != xtc_13 
 fi
 
 klp_tc_milestone "Check that patched function is traced"
-if ! grep -q orig_do_read_active_livepatch_id /sys/kernel/debug/tracing/trace; then
+if ! grep -q orig_do_read_active_livepatch_id "$KLP_TRACE_DIR/trace"; then
     klp_tc_abort "patched function wasn't traced"
 fi
 
 klp_tc_milestone "Reset tracing"
-echo "nop" > /sys/kernel/debug/tracing/current_tracer
-echo "" > /sys/kernel/debug/tracing/set_ftrace_filter
-echo "" > /sys/kernel/debug/tracing/trace
+klp_tc_reset_tracing
 
 
 klp_tc_exit

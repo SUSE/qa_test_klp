@@ -17,6 +17,36 @@
 # define useful variables
 readonly SOURCE_DIR="$(dirname $0)"
 
+function klp_tc_find_trace_dir() {
+    local DIR
+
+    for DIR in /sys/kernel/tracing /sys/kernel/debug/tracing; do
+        if [ -e "$DIR/current_tracer" ] &&
+           [ -e "$DIR/tracing_on" ] &&
+           [ -e "$DIR/set_ftrace_filter" ] &&
+           [ -e "$DIR/trace" ]; then
+            echo "$DIR"
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+# Locate tracefs lazily, only when a tracing helper is first used, so tests
+# that do not exercise tracing never depend on tracefs being mounted. Capture
+# the original tracing_on value so it can be restored on cleanup.
+function __klp_tc_ensure_trace_dir() {
+    [ -n "$KLP_TRACE_DIR" ] && return 0
+
+    KLP_TRACE_DIR="$(klp_tc_find_trace_dir)" || \
+        (exit 22) || klp_tc_abort "tracefs is not mounted or not accessible"
+    readonly KLP_TRACE_DIR
+
+    KLP_TRACE_ON_ORIG="$(cat "$KLP_TRACE_DIR/tracing_on")"
+    readonly KLP_TRACE_ON_ORIG
+}
+
 function __klp_add_patched_func() {
     local PATCH_ID="$1"
     local FUNC="$2"
@@ -286,6 +316,15 @@ function klp_tc_cleanup() {
 		klp_tc_abort "module removal failed"
 	fi
     done
+
+    # Reset tracing only if a tracing helper was used during the test, so that
+    # non-tracing tests do not touch tracefs at all. Use an if-statement rather
+    # than [ -n ] && ... so that cleanup returns success when tracing was not
+    # used; with set -e, a failing && guard as the last statement would turn a
+    # passing non-tracing test into a failure.
+    if [ -n "$KLP_TRACE_DIR" ]; then
+	klp_tc_reset_tracing
+    fi
 }
 
 function klp_tc_init() {
@@ -317,6 +356,21 @@ function klp_tc_exit() {
 
 function klp_tc_milestone() {
     klp_tc_write "***" "$*"
+}
+
+function klp_tc_reset_tracing() {
+    __klp_tc_ensure_trace_dir
+
+    echo "$KLP_TRACE_ON_ORIG" > "$KLP_TRACE_DIR/tracing_on"
+    echo "nop" > "$KLP_TRACE_DIR/current_tracer"
+    echo "" > "$KLP_TRACE_DIR/set_ftrace_filter"
+    echo "" > "$KLP_TRACE_DIR/trace"
+}
+
+function klp_tc_start_tracing() {
+    __klp_tc_ensure_trace_dir
+
+    echo 1 > "$KLP_TRACE_DIR/tracing_on"
 }
 
 function klp_tc_abort() {
