@@ -377,6 +377,7 @@ function klp_tc_abort() {
     local ret=$?
     local result="ABORT"
 
+    [ $ret -eq 0 ] && ret=1
     [ $ret -eq 22 ] && result="SKIPPED"
     klp_tc_write "TEST CASE $result" "$*"
     exit $ret
