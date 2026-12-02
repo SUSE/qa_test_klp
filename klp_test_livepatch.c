@@ -63,7 +63,9 @@ static struct klp_object objs[] = {
 static struct klp_patch patch = {
 	.mod = THIS_MODULE,
 	.objs = objs,
+#ifndef CONFIG_KLP_HAS_PROVIDES
 	.replace = @@PATCH_REPLACE_ALL@@,
+#endif
 };
 
 
